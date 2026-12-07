@@ -1,0 +1,16 @@
+# push と pull request のたびに、Symfony を起動しないテスト（tests/Unit）を動かす
+# tests/Integration・tests/Controller は本物の DB（abr-batch の MySQL）を使うので、ここでは動かさない
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+      - run: composer install --no-interaction --no-progress
+      - run: php bin/phpunit tests/Unit
