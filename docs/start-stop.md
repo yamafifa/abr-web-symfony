@@ -13,7 +13,7 @@ cd ~/work/abr-batch
 npm run db:up
 ```
 
-すでに DB が動いていれば、この手順は不要です。Elasticsearch と Kibana も一緒に起動します。
+すでに DB が動いていれば、この手順は不要です。Elasticsearch も一緒に起動します。
 
 Elasticsearch 検索（`/es`）を使うときは、インデックスを作っておきます（約 1 分）。DB の中身を変えたあとは、もう一度実行すると Elasticsearch に反映されます。
 
