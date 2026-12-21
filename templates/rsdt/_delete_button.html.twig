@@ -1,5 +1,5 @@
 {# 削除ボタン。押すとモーダルで確認してから送る。引数：rsdt・back・variant（'icon' なら小さいボタン） #}
-<div data-controller="confirm" data-action="submit->confirm#open" class="inline-block">
+<div data-controller="confirm" data-action="submit->confirm#open keydown->confirm#ignoreRepeat" class="inline-block">
     <form method="POST" action="{{ path('rsdts_delete', {id: rsdt.routeId, back: back}) }}">
         <input type="hidden" name="_method" value="DELETE">
         {# CSRF トークン。送る直前に assets/controllers/csrf_protection_controller.js が、乱数のトークンに差し替えてクッキーにも入れる #}

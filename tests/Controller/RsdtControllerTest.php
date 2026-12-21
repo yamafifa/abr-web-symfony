@@ -167,6 +167,16 @@ final class RsdtControllerTest extends WebTestCase
         self::assertResponseRedirects('/');
     }
 
+    public function test確認のモーダルで最初に選ぶのは更新は更新するで削除はキャンセル(): void
+    {
+        $crawler = $this->client->request('GET', '/rsdt/'.self::EXISTING_ID.'/edit');
+
+        self::assertSame(
+            [['更新する'], ['キャンセル']],
+            $crawler->filter('dialog')->each(fn (Crawler $d) => $d->filter('button[autofocus]')->each(fn (Crawler $b) => $b->text())),
+        );
+    }
+
     public function test編集画面は無い行と正しくないidなら404(): void
     {
         $this->client->request('GET', '/rsdt/'.self::MISSING_ID.'/edit');

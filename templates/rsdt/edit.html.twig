@@ -21,7 +21,7 @@
         </div>
 
         {# 「更新」を押すと、すぐには送らず、変わった項目をモーダルで見せる（confirm_controller.js の diff） #}
-        <div data-controller="confirm" data-confirm-diff-value="true" data-action="submit->confirm#open">
+        <div data-controller="confirm" data-confirm-diff-value="true" data-action="submit->confirm#open keydown->confirm#ignoreRepeat">
             {# form_start が、PATCH を表す隠し項目（_method）も出す #}
             {{ form_start(form, {attr: {class: 'rounded-2xl border border-white/10 bg-slate-900/50 shadow-xl shadow-black/20 backdrop-blur', novalidate: 'novalidate'}}) }}
                 <div class="grid gap-x-6 gap-y-5 p-6 sm:grid-cols-2 lg:grid-cols-3">
