@@ -24,7 +24,8 @@ final readonly class SearchRsdt
         $totalPages = max(intdiv($total + $perPage - 1, $perPage), 1);
         // 最後のページより後ろを指定されたら、最後のページを出す
         $current = min(max($page, 1), $totalPages);
-        $rows = $this->rsdts->searchPage($criteria, ($current - 1) * $perPage, $perPage);
+        // 部分一致の検索は全件を読むので、0 件と分かっていれば一覧の SQL は実行しない
+        $rows = 0 === $total ? [] : $this->rsdts->searchPage($criteria, ($current - 1) * $perPage, $perPage);
 
         return new SearchRsdtResult($rows, $total, $current, $totalPages);
     }
