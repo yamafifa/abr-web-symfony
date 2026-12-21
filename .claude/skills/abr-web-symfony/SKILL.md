@@ -7,7 +7,7 @@ description: abr-web-symfony（住居表示-住居マスターを検索・一覧
 
 ## 前提
 
-- PHP 8.5.13（phpenv の global）＋ Composer 2.11.2 ＋ Symfony 8.1.11 ＋ Doctrine ORM 3.7.6（MySQL）＋ Twig ＋ Symfony Form ＋ Tailwind CSS 4.3.4（symfonycasts/tailwind-bundle）＋ Stimulus 3.2.2（AssetMapper）＋ PHPUnit 13.4.6
+- PHP 8.5.13（phpenv の global）＋ Composer 2.11.2 ＋ Symfony 8.1.15 ＋ Doctrine ORM 3.7.6（MySQL）＋ Twig ＋ Symfony Form ＋ Tailwind CSS 4.3.4（symfonycasts/tailwind-bundle）＋ Stimulus 3.2.2（AssetMapper）＋ PHPUnit 13.4.6
 - DB は **abr-batch の MySQL を共用**（ポート 3307、テーブル `mt_rsdtdsp_rsdt`、1,752,573 件）。開発とテストは同じ DB（`abr`）
 - 勉強用に、同じものを TypeScript（abr-web-ts）・Rails（abr-web-rails）・Laravel（abr-web-laravel）・Spring Boot（abr-web-spring）でも作った。機能・画面・デザイン・ユースケースの名前（`SearchRsdt`・`GetRsdt`・`UpdateRsdt`・`DeleteRsdt`）をそろえる
 - サーバーは `php -S 127.0.0.1:3000 -t public`（ほかの版と同じ 3000 番）。Node.js は使わない
@@ -55,10 +55,11 @@ description: abr-web-symfony（住居表示-住居マスターを検索・一覧
 ## テストと確認
 
 ```bash
-php bin/phpunit                        # 97 件、約 30 秒
-vendor/bin/phpstan analyse             # レベル 8、エラー 0 件を保つ
+php bin/phpunit                        # 142 件、約 30 秒
+vendor/bin/phpstan analyse --memory-limit=1G  # レベル 8、エラー 0 件を保つ（既定の 128MB では足りずに止まる）
 vendor/bin/php-cs-fixer fix --dry-run  # 指摘 0 件を保つ。直すときは --dry-run を外す
 php bin/console lint:twig templates    # Twig の文法
+composer audit                         # 入っているパッケージに、セキュリティの注意が出ていないか
 ```
 
 - DB を使うテストは、1 件ごとに dama/doctrine-test-bundle がトランザクションで取り消す（`phpunit.dist.xml` の extension）

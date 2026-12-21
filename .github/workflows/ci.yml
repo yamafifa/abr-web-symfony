@@ -1,9 +1,13 @@
-# push と pull request のたびに、Symfony を起動しないテスト（tests/Unit）を動かす
+# push と pull request のたびに、書き方のチェック（PHP CS Fixer）・型の検査（PHPStan）・DB を使わないテスト（tests/Unit）を動かす
+# そのあと composer audit で、入っているパッケージにセキュリティの注意が出ていないか調べる（出ていたら失敗）
+# メンテナンスされていないパッケージ（abandoned）は、知らせるだけで失敗にしない
 # tests/Integration・tests/Controller は本物の DB（abr-batch の MySQL）を使うので、ここでは動かさない
 name: CI
 on:
   push:
   pull_request:
+permissions:
+  contents: read # コードを読むだけ。リポジトリへの書き込みはしない
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -12,5 +16,10 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.5"
+      # 最後に cache:clear が動き、PHPStan が読むファイル（var/cache/dev）もできる
       - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/php-cs-fixer fix --dry-run --diff
+      # PHP の既定のメモリ（128MB）では足りずに止まるので増やす
+      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
       - run: php bin/phpunit tests/Unit
+      - run: composer audit --abandoned=report
