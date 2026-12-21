@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// 送信の前に、確認のモーダルを出す（Rails 版の confirm_controller.js と同じもの）
+// 送信の前に、確認のモーダルを出す（Rails 版の confirm_controller.js と同じ動き）
 // - 囲んだフォームの submit を一度止めて <dialog> を開き、「確定」で送り直す
 // - diff モード（data-confirm-diff-value="true"）では、変わった項目の「変更前 → 変更後」を表にして見せる
 export default class extends Controller {
@@ -16,7 +16,9 @@ export default class extends Controller {
     event.preventDefault()
     this.form = event.target
     if (this.diffValue) this.renderDiff()
+    // 前に「確定」を押したときの「処理中…」が残っていることがあるので、元に戻す
     this.acceptButtonTarget.disabled = false
+    this.acceptButtonTarget.textContent = this.acceptButtonTarget.dataset.label
     this.dialogTarget.showModal()
   }
 
@@ -29,6 +31,11 @@ export default class extends Controller {
 
   cancel() {
     this.dialogTarget.close()
+  }
+
+  // 押しっぱなしの Enter は無視する。開いたばかりのモーダルのボタンまで押したり、閉じたモーダルをまた開いたりしないように
+  ignoreRepeat(event) {
+    if (event.key === "Enter" && event.repeat) event.preventDefault()
   }
 
   // 後ろの暗い部分をクリックしたら閉じる

@@ -6,6 +6,7 @@ use App\Tests\Support\RsdtFixtures;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
@@ -30,6 +31,16 @@ final class RsdtControllerTest extends WebTestCase
     private function html(): string
     {
         return (string) $this->client->getResponse()->getContent();
+    }
+
+    /**
+     * 編集画面の「一覧に戻る」と「キャンセル」のリンク先
+     *
+     * @return list<string>
+     */
+    private static function backLinks(Crawler $crawler): array
+    {
+        return $crawler->filter('main a')->each(fn (Crawler $a) => (string) $a->attr('href'));
     }
 
     /**
@@ -101,14 +112,69 @@ final class RsdtControllerTest extends WebTestCase
         self::assertCount(1, $crawler->filter('a[href="/?page=2"]:contains("一覧に戻る")'));
     }
 
-    public function test編集画面は外のサイトへの戻り先を使わない(): void
+    /** @return iterable<string, array{string}> */
+    public static function insideBacks(): iterable
     {
-        foreach (['//evil.example', '/\\evil.example', 'https://evil.example'] as $back) {
-            $this->client->request('GET', '/rsdt/'.self::EXISTING_ID.'/edit?back='.urlencode($back));
+        yield '一覧' => ['/'];
+        yield 'クエリ付き' => ['/?city=x&page=2'];
+        yield 'Elasticsearch 検索' => ['/es?town=%E4%B8%8A%E5%8C%97%E6%B2%A2&per=30&after=131016_0001001_006_001_'];
+        yield 'クエリの中の //' => ['/?city=//x'];
+        yield 'クエリの中の \\' => ['/?city=a\\b'];
+    }
 
-            self::assertResponseIsSuccessful();
-            self::assertStringNotContainsString('evil.example', $this->html());
-        }
+    #[DataProvider('insideBacks')]
+    public function testサイトの中の戻り先はそのまま使う(string $back): void
+    {
+        $crawler = $this->client->request('GET', '/rsdt/'.self::EXISTING_ID.'/edit?back='.urlencode($back));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([$back, $back], self::backLinks($crawler));
+
+        $this->delete(self::MISSING_ID, $back);
+        self::assertResponseRedirects($back);
+    }
+
+    /**
+     * ブラウザは「\」を「/」と読み、タブと改行を読み飛ばし、「/./」「/x/../」を縮める
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function outsideBacks(): iterable
+    {
+        yield '//' => ['//evil.example'];
+        yield '/\\' => ['/\\evil.example'];
+        yield 'https:' => ['https://evil.example'];
+        yield 'タブ' => ["/\t/evil.example"];
+        yield '改行' => ["/\n/evil.example"];
+        yield 'CR' => ["/\r/evil.example"];
+        yield '/./' => ['/.//evil.example'];
+        yield '/%2e/' => ['/%2e//evil.example'];
+        yield '/x/../' => ['/x/..//evil.example'];
+        yield '/x/..\\' => ['/x/..\\/evil.example'];
+        yield 'クエリの前' => ['/.//evil.example?city=x'];
+    }
+
+    #[DataProvider('outsideBacks')]
+    public function test外のサイトと読まれる戻り先は一覧に変える(string $back): void
+    {
+        $crawler = $this->client->request('GET', '/rsdt/'.self::EXISTING_ID.'/edit?back='.urlencode($back));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['/', '/'], self::backLinks($crawler));
+        self::assertStringNotContainsString('evil.example', $this->html());
+
+        $this->delete(self::MISSING_ID, $back);
+        self::assertResponseRedirects('/');
+    }
+
+    public function test確認のモーダルで最初に選ぶのは更新は更新するで削除はキャンセル(): void
+    {
+        $crawler = $this->client->request('GET', '/rsdt/'.self::EXISTING_ID.'/edit');
+
+        self::assertSame(
+            [['更新する'], ['キャンセル']],
+            $crawler->filter('dialog')->each(fn (Crawler $d) => $d->filter('button[autofocus]')->each(fn (Crawler $b) => $b->text())),
+        );
     }
 
     public function test編集画面は無い行と正しくないidなら404(): void

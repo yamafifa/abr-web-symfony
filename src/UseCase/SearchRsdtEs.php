@@ -41,6 +41,10 @@ final readonly class SearchRsdtEs
             if (null !== $before && count($hits) < $perPage) {
                 [$hits, $total, $index] = $this->fetch($filters, $perPage);
             }
+            // 「次へ」の先に行が無かったら（行が減ったあとに、前の URL を開いたときなど）、最後の 1 ページを出す
+            if (null !== $after && [] === $hits && $total > 0) {
+                [$hits, $total, $index] = $this->fetch($filters, $perPage, last: true);
+            }
 
             $firstKey = $hits[0]['_source']['key'] ?? null;
             // このページより前に何件あるか（何件目からかを出すため）
@@ -48,7 +52,7 @@ final readonly class SearchRsdtEs
             $lastHit = [] === $hits ? null : $hits[count($hits) - 1];
 
             return new SearchRsdtEsResult(
-                rows: array_map(fn (array $h) => Rsdt::fromColumns($h['_source']), $hits),
+                rows: array_map(fn (array $h) => self::toRsdt($h['_source']), $hits),
                 total: $total,
                 from: [] === $hits ? 0 : $beforeCount + 1,
                 prevKey: $beforeCount > 0 ? $firstKey : null,
@@ -105,20 +109,39 @@ final readonly class SearchRsdtEs
         if (null !== $cursor) {
             $body['search_after'] = [$cursor];
         }
-        /** @var array{hits: array{total: array{value: int}, hits: list<array{_index: string, _source: array<string, string|null>}>}} $res */
         $res = $this->client->post('/'.self::ALIAS.'/_search', $body);
-        $hits = $res['hits']['hits'];
+        // 形は、すぐ下で確かめる
+        /** @var list<array{_index: string, _source: array<string, string|null>}>|null $hits */
+        $hits = $res['hits']['hits'] ?? null;
+        $total = $res['hits']['total']['value'] ?? null;
+        if (!is_array($hits) || !is_int($total) || !array_all($hits, fn ($h) => is_string($h['_source']['key'] ?? null))) {
+            throw EsException::unreadable('検索結果の形が違います');
+        }
 
-        return [$desc ? array_reverse($hits) : $hits, $res['hits']['total']['value'], $hits[0]['_index'] ?? null];
+        return [$desc ? array_reverse($hits) : $hits, $total, $hits[0]['_index'] ?? null];
     }
 
     /** @param list<array<string, mixed>> $filters */
     private function count(array $filters): int
     {
-        /** @var array{count: int} $res */
         $res = $this->client->post('/'.self::ALIAS.'/_count', ['query' => ['bool' => ['filter' => $filters]]]);
+        $count = $res['count'] ?? null;
 
-        return $res['count'];
+        return is_int($count) ? $count : throw EsException::unreadable('件数がありません');
+    }
+
+    /** @param array<string, mixed> $source */
+    private static function toRsdt(array $source): Rsdt
+    {
+        $columns = array_intersect_key($source, Rsdt::KEY_COLUMNS + array_flip(Rsdt::editableColumns()));
+        if (!array_all($columns, fn ($v) => null === $v || is_string($v))) {
+            throw EsException::unreadable('列の値が文字列ではありません');
+        }
+        try {
+            return Rsdt::fromColumns($columns);
+        } catch (\InvalidArgumentException $e) {
+            throw EsException::unreadable($e->getMessage());
+        }
     }
 
     private function aliasTarget(): ?string

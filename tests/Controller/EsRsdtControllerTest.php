@@ -2,8 +2,11 @@
 
 namespace App\Tests\Controller;
 
+use App\Elasticsearch\EsClient;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Elasticsearch 検索の画面（本物の Elasticsearch を使う）
@@ -49,5 +52,17 @@ final class EsRsdtControllerTest extends WebTestCase
 
         $this->client->request('GET', '/?town=上北沢');
         self::assertStringContainsString('href="/es?town=%E4%B8%8A%E5%8C%97%E6%B2%A2"', $this->html());
+    }
+
+    public function test応答を読めないときは500にせずエラーの文を文字として出す(): void
+    {
+        $es = new EsClient(new MockHttpClient(new MockResponse('<script>alert(1)</script>')), 'http://es.test');
+        self::getContainer()->set(EsClient::class, $es);
+
+        $this->client->request('GET', '/es');
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Elasticsearch の応答を読めませんでした: &lt;script&gt;alert(1)&lt;/script&gt;', $this->html());
+        self::assertStringNotContainsString('<script>alert(1)', $this->html());
     }
 }

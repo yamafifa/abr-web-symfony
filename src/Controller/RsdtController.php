@@ -111,13 +111,20 @@ final class RsdtController extends AbstractController
         return $this->redirect($url);
     }
 
-    /** 戻り先は、このサイトの中のパスだけを許す（外のサイトへ飛ばされないように） */
+    /**
+     * 戻り先は、このサイトの中のパスだけを許す（外のサイトへ飛ばされないように）。許すときは、元の文字列のまま返す
+     * ブラウザは「\」を「/」と読み、タブと改行を読み飛ばし、「/./」「/x/../」を縮めるので、// で始まるかを見るだけでは足りない。
+     * このアプリのパスに「//」「\」は出てこないので、クエリより前にあれば使わない（クエリの中は、検索条件なのでそのまま）
+     */
     private function safeBack(Request $request): string
     {
         $back = $request->query->get('back');
+        $index = $this->generateUrl('rsdts_index');
+        if (!is_string($back) || !str_starts_with($back, '/') || preg_match('/[\x00-\x1F\x7F]/', $back)) {
+            return $index;
+        }
+        $path = substr($back, 0, strcspn($back, '?#'));
 
-        return is_string($back) && str_starts_with($back, '/') && !str_starts_with($back, '//') && !str_contains($back, '\\')
-            ? $back
-            : $this->generateUrl('rsdts_index');
+        return str_contains($path, '//') || str_contains($path, '\\') ? $index : $back;
     }
 }

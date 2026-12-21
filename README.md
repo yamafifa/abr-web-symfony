@@ -3,7 +3,7 @@
 ABR（アドレス・ベース・レジストリ）の住居表示-住居マスター（`mt_rsdtdsp_rsdt`、東京都 1,752,573 件）を検索して、一覧表示・編集・削除する Web アプリの PHP Symfony 版です。
 [abr-batch](https://github.com/yamafifa/abr-batch) で確かめた「大量のデータを部分一致で探すなら、元の DB ではなく、検索用のデータを作る」という考え方の効果を、DB 検索と Elasticsearch 検索の画面で比べられるようにしています。
 
-- PHP 8.5 ＋ Symfony 8.1.11 ＋ Doctrine ORM 3.7 ＋ Twig ＋ Symfony Form ＋ Tailwind CSS 4 ＋ Stimulus（AssetMapper）＋ PHPUnit 13
+- PHP 8.5 ＋ Symfony 8.1.15 ＋ Doctrine ORM 3.7 ＋ Twig ＋ Symfony Form ＋ Tailwind CSS 4 ＋ Stimulus（AssetMapper）＋ PHPUnit 13
 - 構成は「Controller → ユースケース → Repository → Entity」（`src/UseCase/`）
 - DB は [abr-batch](https://github.com/yamafifa/abr-batch) の MySQL を共用します（テーブルも abr-batch で作ったもの）
 - JS と CSS は AssetMapper（Symfony の仕組み）で配るので、Node.js でのビルドは要りません
@@ -56,7 +56,7 @@ DB 検索（`/`）はそのまま残して、Elasticsearch で探す一覧（`/e
 - **ページ送りは「最初へ・前へ・次へ・最後へ」**で、ページ番号はありません。Elasticsearch は、先頭から 10,000 件より先へページ番号で進めないため、前のページの最後の行の主キーを渡して、その続きから取る方法（search_after）にしました
 - **文字の扱いは MySQL に合わせています**：MySQL（utf8mb4_unicode_ci）は全角と半角、ひらがなとカタカナ、濁点の有無などを同じ文字として扱います。Elasticsearch でも同じ結果になるよう、入れる側（abr-batch の `src/lib/fold.ts`）と探す側（[src/Support/RsdtFold.php](src/Support/RsdtFold.php)）で同じように文字をそろえています。DB にある値すべて（1,159 種類）で、abr-batch と結果が同じになることを確かめました。直すときは abr-batch と、ほかの版の同じ処理もすべて直します
 - **検索条件の半角カナは、受け取るときに全角カナにします**（「ﾊﾟ」→「パ」）。DB 検索と Elasticsearch 検索の両方にかかります。MySQL は半角の「ﾊﾟ」を「ﾊ」と「ﾟ」の 2 文字として探すので、そのままでは Elasticsearch 検索と件数が合わないためです。変えるのは半角カナだけで、互換漢字や丸数字は変えません（[src/Search/RsdtListQuery.php](src/Search/RsdtListQuery.php)）
-- Elasticsearch には Symfony の HttpClient でつなぎます（[src/Elasticsearch/EsClient.php](src/Elasticsearch/EsClient.php)）。HttpClient は AssetMapper などが使うのでもともと入っていましたが、直接使うので `composer.json` にも書きました（版は入っていた 8.1.11 のまま）。接続先は `.env` の `ES_URL` です（`http://127.0.0.1:9200` を書いてあります）。接続できないときは、画面にエラーメッセージを出します
+- Elasticsearch には Symfony の HttpClient でつなぎます（[src/Elasticsearch/EsClient.php](src/Elasticsearch/EsClient.php)）。HttpClient は AssetMapper などが使うのでもともと入っていましたが、直接使うので `composer.json` にも書きました。接続先は `.env` の `ES_URL` です（`http://127.0.0.1:9200` を書いてあります）。接続できないとき・応答を読めないとき（JSON でない、形が違う）は、画面にエラーメッセージを出します
 - 検索結果は `Rsdt::fromColumns()` でエンティティにして、DB 検索と同じ表の部品で出します（DB には保存しません）
 
 ## 構成
@@ -89,12 +89,14 @@ DB 検索（`/`）はそのまま残して、Elasticsearch で探す一覧（`/e
 ## テスト
 
 ```bash
-php bin/phpunit                        # 100 件、約 30 秒
-vendor/bin/phpstan analyse             # 型の検査（レベル 8）
+php bin/phpunit                        # 142 件、約 30 秒
+vendor/bin/phpstan analyse --memory-limit=1G  # 型の検査（レベル 8。既定の 128MB では足りずに止まる）
 vendor/bin/php-cs-fixer fix --dry-run  # 書き方のチェック（直すときは --dry-run を外す）
+composer audit                         # 入っているパッケージに、セキュリティの注意が出ていないか
 ```
 
-- `tests/Unit` は Symfony を起動しないテスト、`tests/Integration` はユースケースを本物の DB で試すテスト、`tests/Controller` は画面を通したテスト（WebTestCase）です
+- push と pull request のたびに、GitHub Actions で DB を使わない検査（書き方・型・`tests/Unit`・`composer audit`）を動かします
+- `tests/Unit` は Symfony を起動しないテスト（Elasticsearch の応答がおかしいときは、偽の応答で試します）、`tests/Integration` はユースケースを本物の DB で試すテスト、`tests/Controller` は画面を通したテスト（WebTestCase）です
 - DB を使うテストは、1 件ごとに dama/doctrine-test-bundle がトランザクションで取り消すので、DB の中身は変わりません
 - テストも開発も同じ DB（`abr`）を使います
 - Elasticsearch 検索のテストは、本物の Elasticsearch を使います。先に abr-batch で `npm run es:index` を実行しておきます
